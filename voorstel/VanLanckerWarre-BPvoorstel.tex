@@ -11,6 +11,13 @@
 % Invoegen bibliografiebestand
 \addbibresource{voorstel.bib}
 
+% Markeringen (aanduiding van de verplichte onderdelen met kleur)
+\usepackage{soul}
+\newcommand{\markprobleem}[1]{{\sethlcolor{hogent-ochre!45}\hl{#1}}}
+\newcommand{\markhoofdvraag}[1]{{\sethlcolor{hogent-lightgreen!55}\hl{#1}}}
+\newcommand{\markprobleemdomein}[1]{{\sethlcolor{hogent-blue!35}\hl{#1}}}
+\newcommand{\markoplossingsdomein}[1]{{\sethlcolor{hogent-pink!55}\hl{#1}}}
+
 % Informatie over de opleiding, het vak en soort opdracht
 \studyprogramme{Professionele bachelor toegepaste informatica}
 \course{Bachelorproef}
@@ -37,6 +44,9 @@
 
 % TODO: Geef de co-promotor op
 \supervisor[Co-promotor]{A. Deprez (BrightAnalytics, \href{mailto:alexander@brightanalytics.eu}{alexander@brightanalytics.eu})}
+
+% Link naar de GitHub-repository van de bachelorproef
+\projectrepo{https://github.com/warre-van-lancker/latex-hogent-bachproef}
 
 % Binnen welke specialisatierichting uit 3TI situeert dit onderzoek zich?
 % Kies uit deze lijst:

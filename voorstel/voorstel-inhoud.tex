@@ -15,6 +15,12 @@
 \section{Inleiding}%
 \label{sec:inleiding}
 
+\noindent\textbf{Legende markeringen:}
+\markprobleem{concrete probleemstelling},
+\markhoofdvraag{hoofdonderzoeksvraag},
+\markprobleemdomein{deelvragen probleemdomein},
+\markoplossingsdomein{deelvragen oplossingsdomein}.
+
 \subsection{Kadering}
 
 Achter bijna elke bedrijfsapplicatie zit een database. Zolang die database werkt, merkt niemand er iets van, maar als ze wegvalt, ligt alles wat erop steunt meteen stil. Veel bedrijven zetten hun database daarom op als \emph{High Availability} (HA) cluster. Dat is een groep servers (nodes) die elkaars werk overnemen wanneer er één uitvalt. Daarnaast verhuizen steeds meer bedrijven hun infrastructuur van klassieke virtuele machines naar Kubernetes. In mijn bachelorproef komen die twee trends samen.
@@ -25,33 +31,33 @@ Ik doe dit onderzoek voor het systeembeheer- en infrastructuurteam van mijn stag
 
 \subsection{Probleemstelling}
 
-Op dit moment draait de database van het stagebedrijf op Percona Server 8.4, op één fysieke (bare-metal) server. Dat werkt, maar die ene server is een \emph{Single Point of Failure} (SPOF). Gaat er hardware stuk, is er een netwerkstoring of moet de server gewoon eens herstart worden voor onderhoud, dan is de database onbereikbaar en liggen de applicaties in productie plat. Dat risico wil het bedrijf niet langer nemen. Het plan is om over te stappen naar een HA MySQL-cluster.
+\markprobleem{Op dit moment draait de database van het stagebedrijf op Percona Server 8.4, op één fysieke (bare-metal) server. Dat werkt, maar die ene server is een \emph{Single Point of Failure} (SPOF). Gaat er hardware stuk, is er een netwerkstoring of moet de server gewoon eens herstart worden voor onderhoud, dan is de database onbereikbaar en liggen de applicaties in productie plat. Dat risico wil het bedrijf niet langer nemen. Het plan is om over te stappen naar een HA MySQL-cluster.}
 
-Daarbij moeten twee keuzes gemaakt worden. De eerste gaat over de technologie. Percona XtraDB Cluster 8.4 (PXC) gebruikt synchrone replicatie via Galera, waarbij elke node kan schrijven. Vitess pakt het anders aan en is vooral gemaakt om MySQL horizontaal te kunnen schalen. De tweede keuze gaat over de infrastructuur: blijft de database op virtuele machines (Proxmox) of bare-metal draaien, of verhuist ze naar Kubernetes? Om die keuzes te maken, heeft het team op dit moment geen eigen meetgegevens. Een verkeerde keuze kan leiden tot een omgeving die te complex is om te beheren, onvoldoende presteert, of bij een storing minder betrouwbaar blijkt dan verwacht. Het bedrijf heeft daarom zelf gevraagd om een analyse en een Proof of Concept (PoC), zodat de overstap op een veilige manier kan gebeuren.
+\markprobleem{Daarbij moeten twee keuzes gemaakt worden. De eerste gaat over de technologie. Percona XtraDB Cluster 8.4 (PXC) gebruikt synchrone replicatie via Galera, waarbij elke node kan schrijven. Vitess pakt het anders aan en is vooral ontworpen om MySQL horizontaal te schalen. De tweede keuze gaat over de infrastructuur: blijft de database op virtuele machines (Proxmox) of bare-metal draaien, of verhuist ze naar Kubernetes? Om die keuzes te maken, heeft het team op dit moment geen eigen meetgegevens. Een verkeerde keuze kan leiden tot een omgeving die te complex is om te beheren, onvoldoende presteert, of bij een storing minder betrouwbaar blijkt dan verwacht. Het bedrijf heeft daarom zelf gevraagd om een analyse en een Proof of Concept (PoC), zodat de overstap op een veilige manier kan gebeuren.}
 
 \subsection{Onderzoeksvraag}
 
 Dat brengt me bij de hoofdvraag van dit onderzoek:
 
 \begin{quote}
-  Hoe verhouden Percona XtraDB Cluster 8.4 en Vitess zich tot elkaar als High Availability MySQL-oplossing, zowel op virtuele/fysieke machines als in Kubernetes, en welke opstelling biedt voor het stagebedrijf de beste balans tussen performantie, fouttolerantie, beheerbaarheid en resourcegebruik?
+  \markhoofdvraag{Hoe verhouden Percona XtraDB Cluster 8.4 en Vitess zich tot elkaar als High Availability MySQL-oplossing, zowel op virtuele/fysieke machines als in Kubernetes, en welke opstelling biedt voor het stagebedrijf de beste balans tussen performantie, fouttolerantie, beheerbaarheid en resourcegebruik?}
 \end{quote}
 
 Om die vraag te beantwoorden, splits ik ze op in deelvragen. De eerste drie gaan over het \textbf{probleemdomein}, dus over de huidige situatie:
 
 \begin{enumerate}
-  \item[D1.] Hoe snel is de huidige single-node Percona 8.4-setup (lezen en schrijven) en hoeveel resources gebruikt hij?
-  \item[D2.] Aan welke eisen moet een nieuwe HA-om\-ge\-ving volgens het stagebedrijf voldoen, bijvoorbeeld qua \emph{Recovery Time Objective} (RTO), \emph{Recovery Point Objective} (RPO) en maximale latency?
-  \item[D3.] Welke risico's brengt de SPOF in de huidige opstelling mee, en wat was de impact (downtime en dataverlies) van eerdere incidenten?
+  \item[D1.] \markprobleemdomein{Hoe snel is de huidige single-node Percona 8.4-setup (lezen en schrijven) en hoeveel resources gebruikt hij?}
+  \item[D2.] \markprobleemdomein{Aan welke eisen moet een nieuwe HA-omgeving volgens het stagebedrijf voldoen, bijvoorbeeld qua \emph{Recovery Time Objective} (RTO), \emph{Recovery Point Objective} (RPO) en maximale latency?}
+  \item[D3.] \markprobleemdomein{Welke risico's brengt de SPOF in de huidige opstelling mee, en wat was de impact (downtime en dataverlies) van eerdere incidenten?}
 \end{enumerate}
 
 De andere vier gaan over het \textbf{oplossingsdomein}, dus over de mogelijke nieuwe opstellingen:
 
 \begin{enumerate}
-  \item[D4.] Hoe moeilijk en tijdrovend is het om PXC en Vitess op te zetten op Proxmox, in vergelijking met Kubernetes?
-  \item[D5.] Wat is de impact van de verschillende clusters op de lees- en schrijfsnelheid, vergeleken met de huidige setup?
-  \item[D6.] Hoe reageren de clusters als er iets misgaat, en hoe verlopen failover en herstel?
-  \item[D7.] Hoeveel extra CPU, RAM en storage-I/O vragen deze HA-opstellingen?
+  \item[D4.] \markoplossingsdomein{Hoe moeilijk en tijdrovend is het om PXC en Vitess op te zetten op Proxmox, in vergelijking met Kubernetes?}
+  \item[D5.] \markoplossingsdomein{Wat is de impact van de verschillende clusters op de lees- en schrijfsnelheid, vergeleken met de huidige setup?}
+  \item[D6.] \markoplossingsdomein{Hoe reageren de clusters als er iets misgaat, en hoe verlopen failover en herstel?}
+  \item[D7.] \markoplossingsdomein{Hoeveel extra CPU, RAM en storage-I/O vragen deze HA-opstellingen?}
 \end{enumerate}
 
 \subsection{Onderzoeksdoelstelling}
