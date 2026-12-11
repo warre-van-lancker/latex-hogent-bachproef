@@ -20,14 +20,14 @@
 % \course{Bachelor thesis}
 % \assignmenttype{Research proposal}
 
-\academicyear{2022-2023} % TODO: pas het academiejaar aan
+\academicyear{2026-2027} % TODO: pas het academiejaar aan
 
 % TODO: Werktitel
-\title{Vul hier de voorgestelde titel van je onderzoek in}
+\title{Van single point of failure naar High Availability: een vergelijking van Percona XtraDB Cluster en Vitess op virtuele machines en Kubernetes}
 
 % TODO: Studentnaam en emailadres invullen
-\author{Ernst Aarden}
-\email{ernst.aarden@student.hogent.be}
+\author{Warre Van Lancker}
+\email{warre.vanlancker@student.hogent.be}
 
 % TODO: Medestudent
 % Gaat het om een bachelorproef in samenwerking met een student in een andere
@@ -36,7 +36,7 @@
 % \email{yasmine.alaoui@student.hogent.be}
 
 % TODO: Geef de co-promotor op
-\supervisor[Co-promotor]{S. Beekman (Synalco, \href{mailto:sigrid.beekman@synalco.be}{sigrid.beekman@synalco.be})}
+\supervisor[Co-promotor]{A. Deprez (BrightAnalytics, \href{mailto:alexander@brightanalytics.eu}{alexander@brightanalytics.eu})}
 
 % Binnen welke specialisatierichting uit 3TI situeert dit onderzoek zich?
 % Kies uit deze lijst:
@@ -49,13 +49,14 @@
 % - Als het onderzoek niet past binnen een van deze domeinen specifieer je deze
 %   zelf
 %
-\specialisation{Mobile \& Enterprise development}
-\keywords{Scheme, World Wide Web, $\lambda$-calculus}
+\specialisation{Infrastructure Engineer}
+% TODO: betere keywords
+\keywords{High Availability, MySQL, Kubernetes}
 
 \begin{document}
 
 \begin{abstract}
-  Hier schrijf je de samenvatting van je voorstel, als een doorlopende tekst van één paragraaf. Let op: dit is geen inleiding, maar een samenvattende tekst van heel je voorstel met inleiding (voorstelling, kaderen thema), probleemstelling en centrale onderzoeksvraag, onderzoeksdoelstelling (wat zie je als het concrete resultaat van je bachelorproef?), voorgestelde methodologie, verwachte resultaten en meerwaarde van dit onderzoek (wat heeft de doelgroep aan het resultaat?).
+  Mijn stagebedrijf draait zijn productiedatabase op Percona Server 8.4, op één fysieke server. Die ene server is een Single Point of Failure (SPOF): bij een hardwareprobleem, een netwerkstoring of gepland onderhoud valt de database weg, en daarmee ook de applicaties die ervan afhangen. Het bedrijf wil daarom overstappen naar een High Availability (HA) MySQL-cluster, maar weet nog niet welke technologie en infrastructuur het best passen. In dit onderzoek vergelijk ik Percona XtraDB Cluster 8.4 en Vitess als HA-oplossing, zowel op virtuele machines als in Kubernetes. Ik ga na welke opstelling voor het stagebedrijf de beste balans biedt tussen performantie, fouttolerantie, beheerbaarheid en resourcegebruik. Eerst leg ik via gesprekken de eisen vast (RTO, RPO en maximale latency) en meet ik hoe snel de huidige setup is. Daarna bouw ik vier opstellingen als Proof of Concept op dezelfde hardware: beide technologieën op Proxmox-VM's en beide in Kubernetes via hun operator. Op elke opstelling voer ik benchmarks uit met sysbench, simuleer ik storingen en houd ik het resourcegebruik bij. Ik noteer ook hoeveel werk het opzetten telkens kost. Alle resultaten komen samen in een beslissingsmatrix die rekening houdt met de eisen van het bedrijf. Het verwachte resultaat is een onderbouwd advies met een referentie-architectuur en een migratiepad, zodat het bedrijf de SPOF veilig kan wegwerken. De testmethode kan ook door andere bedrijven hergebruikt worden die voor dezelfde keuze staan.
 \end{abstract}
 
 \tableofcontents
