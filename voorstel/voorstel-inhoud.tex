@@ -17,27 +17,27 @@
 
 \subsection{Kadering}
 
-Bijna elke bedrijfsapplicatie draait op een database. Valt die database weg, dan liggen de applicaties en diensten die ervan afhangen stil. Daarom kiezen steeds meer bedrijven voor een \emph{High Availability} (HA) cluster: meerdere servers (nodes) die elkaars werk kunnen overnemen als er één uitvalt. Tegelijk zie je dat veel bedrijven hun infrastructuur verhuizen van klassieke virtuele machines naar Kubernetes. Mijn bachelorproef combineert die twee evoluties.
+Achter bijna elke bedrijfsapplicatie zit een database. Zolang die database werkt, merkt niemand er iets van, maar als ze wegvalt, ligt alles wat erop steunt meteen stil. Veel bedrijven zetten hun database daarom op als \emph{High Availability} (HA) cluster. Dat is een groep servers (nodes) die elkaars werk overnemen wanneer er één uitvalt. Daarnaast verhuizen steeds meer bedrijven hun infrastructuur van klassieke virtuele machines naar Kubernetes. In mijn bachelorproef komen die twee trends samen.
 
 \subsection{Doelgroep}
 
-Dit onderzoek is bedoeld voor het systeembeheer- en infrastructuurteam van mijn stagebedrijf. Zij beheren de productiedatabase en moeten beslissen hoe de nieuwe HA-opstelling eruit zal zien.
+Ik doe dit onderzoek voor het systeembeheer- en infrastructuurteam van mijn stagebedrijf. Zij zijn verantwoordelijk voor de productiedatabase, en zij zullen uiteindelijk moeten kiezen hoe de nieuwe HA-opstelling eruitziet.
 
 \subsection{Probleemstelling}
 
-Het stagebedrijf gebruikt nu Percona Server 8.4 op één fysieke (bare-metal) server. Die ene server is een \emph{Single Point of Failure} (SPOF): bij een hardwareprobleem, een netwerkstoring of gewoon gepland onderhoud is de database niet bereikbaar, en dan liggen de applicaties in productie plat. Het bedrijf vindt dat risico te groot en wil overstappen naar een HA MySQL-cluster.
+Op dit moment draait de database van het stagebedrijf op Percona Server 8.4, op één fysieke (bare-metal) server. Dat werkt, maar die ene server is een \emph{Single Point of Failure} (SPOF). Gaat er hardware stuk, is er een netwerkstoring of moet de server gewoon eens herstart worden voor onderhoud, dan is de database onbereikbaar en liggen de applicaties in productie plat. Dat risico wil het bedrijf niet langer nemen. Het plan is om over te stappen naar een HA MySQL-cluster.
 
-Het probleem is dat er twee keuzes gemaakt moeten worden. Ten eerste: welke clustertechnologie? Percona XtraDB Cluster 8.4 (PXC) werkt met synchrone replicatie via Galera, waarbij elke node kan schrijven. Vitess is een clustersysteem dat gemaakt is om MySQL horizontaal te schalen. Ten tweede: op welke infrastructuur? Klassieke virtuele machines (op Proxmox) of bare-metal, of toch Kubernetes? Het team heeft momenteel geen eigen meetgegevens om die keuze op te baseren. Een verkeerde keuze kan zorgen voor een omgeving die te moeilijk te beheren is, te traag is, of bij een storing minder goed werkt dan gehoopt. Het bedrijf heeft daarom zelf gevraagd om een analyse en een Proof of Concept (PoC), zodat de overstap veilig kan gebeuren.
+Daarbij moeten twee keuzes gemaakt worden. De eerste gaat over de technologie. Percona XtraDB Cluster 8.4 (PXC) gebruikt synchrone replicatie via Galera, waarbij elke node kan schrijven. Vitess pakt het anders aan en is vooral gemaakt om MySQL horizontaal te kunnen schalen. De tweede keuze gaat over de infrastructuur: blijft de database op virtuele machines (Proxmox) of bare-metal draaien, of verhuist ze naar Kubernetes? Om die keuzes te maken, heeft het team op dit moment geen eigen meetgegevens. Een verkeerde keuze kan leiden tot een omgeving die te complex is om te beheren, onvoldoende presteert, of bij een storing minder betrouwbaar blijkt dan verwacht. Het bedrijf heeft daarom zelf gevraagd om een analyse en een Proof of Concept (PoC), zodat de overstap op een veilige manier kan gebeuren.
 
 \subsection{Onderzoeksvraag}
 
-De hoofdvraag van dit onderzoek is:
+Dat brengt me bij de hoofdvraag van dit onderzoek:
 
 \begin{quote}
   Hoe verhouden Percona XtraDB Cluster 8.4 en Vitess zich tot elkaar als High Availability MySQL-oplossing, zowel op virtuele/fysieke machines als in Kubernetes, en welke opstelling biedt voor het stagebedrijf de beste balans tussen performantie, fouttolerantie, beheerbaarheid en resourcegebruik?
 \end{quote}
 
-Deelvragen over het \textbf{probleemdomein}:
+Om die vraag te beantwoorden, splits ik ze op in deelvragen. De eerste drie gaan over het \textbf{probleemdomein}, dus over de huidige situatie:
 
 \begin{enumerate}
   \item[D1.] Hoe snel is de huidige single-node Percona 8.4-setup (lezen en schrijven) en hoeveel resources gebruikt hij?
@@ -45,7 +45,7 @@ Deelvragen over het \textbf{probleemdomein}:
   \item[D3.] Welke risico's brengt de SPOF in de huidige opstelling mee, en wat was de impact (downtime en dataverlies) van eerdere incidenten?
 \end{enumerate}
 
-Deelvragen over het \textbf{oplossingsdomein}:
+De andere vier gaan over het \textbf{oplossingsdomein}, dus over de mogelijke nieuwe opstellingen:
 
 \begin{enumerate}
   \item[D4.] Hoe moeilijk en tijdrovend is het om PXC en Vitess op te zetten op Proxmox, in vergelijking met Kubernetes?
@@ -56,23 +56,23 @@ Deelvragen over het \textbf{oplossingsdomein}:
 
 \subsection{Onderzoeksdoelstelling}
 
-Het eindresultaat is een onderbouwd advies voor het stagebedrijf over welke HA-opstelling het best past. Dat advies steunt op metingen in vier werkende PoC-omgevingen. Daarnaast lever ik een referentie-architectuur en een eerste aanzet voor de migratiestappen op. In Tabel~\ref{tab:doelstellingen} staat per deelvraag wat het concrete resultaat zal zijn.
+Wat ik op het einde wil afleveren, is een advies waarmee het stagebedrijf echt aan de slag kan: welke HA-opstelling past het best bij hen, en waarom? Dat advies baseer ik op metingen in vier werkende PoC-omgevingen. Ik voeg er een re\-fe\-ren\-tie-ar\-chi\-tec\-tuur en een eerste aanzet voor de migratiestappen aan toe. Tabel~\ref{tab:doelstellingen} toont per deelvraag wat het concrete resultaat zal zijn.
 
 \begin{table}[htbp]
   \centering
   \small
   \begin{tabular}{l p{0.7\linewidth}}
     \toprule
-    \textbf{Vraag} & \textbf{Doelstelling (concreet resultaat)}                                                                  \\
+    \textbf{Vraag} & \textbf{Doelstelling (concreet resultaat)}                                                                            \\
     \midrule
-    D1             & Een baselinerapport met transacties per seconde, 95e-percentiel latency en CPU-, RAM- en I/O-verbruik.      \\
-    D2             & Een document met de eisen voor RTO, RPO en maximale latency, goedgekeurd door het bedrijf.                  \\
-    D3             & Een risicoanalyse van de huidige opstelling, met de impact van eerdere en mogelijke incidenten.             \\
-    D4             & Per opstelling een geautomatiseerde installatie en een logboek met de bestede tijd, stappen en componenten. \\
-    D5             & Benchmarkresultaten van de vier opstellingen, vergeleken met de baseline.                                   \\
-    D6             & Per opstelling en foutscenario de gemeten RTO en RPO, vergeleken met de eisen uit D2.                       \\
-    D7             & Per opstelling het extra resourceverbruik ten opzichte van de baseline.                                     \\
-    Hoofdvraag     & Een beslissingsmatrix, een eindadvies, een referentie-architectuur en een aanzet voor de migratiestappen.   \\
+    D1             & Een baselinerapport met transacties per seconde, 95e-percentiel latency en CPU-, RAM- en I/O-verbruik.                \\
+    D2             & Een document met de eisen voor RTO, RPO en maximale latency, goedgekeurd door het bedrijf.                            \\
+    D3             & Een risicoanalyse van de huidige opstelling, met de impact van eerdere en mogelijke incidenten.                       \\
+    D4             & Per opstelling een geautomatiseerde installatie en een logboek met de bestede tijd, stappen en componenten.           \\
+    D5             & Benchmarkresultaten van de vier opstellingen, vergeleken met de baseline.                                             \\
+    D6             & Per opstelling en foutscenario de gemeten RTO en RPO, vergeleken met de eisen uit D2.                                 \\
+    D7             & Per opstelling het extra resourceverbruik ten opzichte van de baseline.                                               \\
+    Hoofdvraag     & Een beslissingsmatrix, een eindadvies, een re\-fe\-ren\-tie-ar\-chi\-tec\-tuur en een aanzet voor de migratiestappen. \\
     \bottomrule
   \end{tabular}
   \caption{Deelvragen en bijhorende doelstellingen.}
@@ -87,48 +87,51 @@ Het eindresultaat is een onderbouwd advies voor het stagebedrijf over welke HA-o
 \subsection{Probleemdomein: beschikbaarheid van databases}
 
 \paragraph{High Availability en de Single Point of Failure}
-\textcite{Bellamkonda2025} geeft een overzicht van moderne databasesystemen en omschrijft High Availability als een manier om systemen operationeel te houden, ook als er iets misgaat in de infrastructuur. Belangrijke bouwstenen daarvoor zijn redundantie, replicatie en automatische failover naar een andere node. Een database op één server heeft geen van die bouwstenen: valt die server uit, dan is de database weg. Dat is precies de situatie bij het stagebedrijf.
+\textcite{Bellamkonda2025} geeft een overzicht van moderne databasesystemen en omschrijft High Availability als een manier om systemen operationeel te houden, ook als er iets misgaat in de infrastructuur. Volgens \textcite{Bellamkonda2025} draait dat om een paar bouwstenen: redundantie, replicatie en automatische failover naar een andere node. Een database op één server heeft daar niets van. Valt die server uit, dan is de database onbeschikbaar. Dat is precies de situatie bij het stagebedrijf.
 
 \paragraph{High-availability clusters}
-\textcite{Somasekaram2021} beschrijven \emph{high-availability clusters} (HAC's) als systemen die met software in de gaten houden of applicaties en resources nog gezond zijn, en die onderdelen herstarten of verplaatsen na een storing. Ze delen zulke clusters in volgens onder meer clustertype, topologie, clusterbeheer, foutdetectie en -herstel, consistentie en datasynchronisatie~\autocite{Somasekaram2021}. Ik gebruik die indeling om de eisen van het stagebedrijf te ordenen en om PXC en Vitess op dezelfde punten te vergelijken.
+\textcite{Somasekaram2021} beschrijven \emph{high-availability clusters} (HAC's) als systemen die met software in de gaten houden of applicaties en resources nog gezond zijn, en die onderdelen herstarten of verplaatsen na een storing. Ze delen zulke clusters in volgens onder meer clustertype, topologie, clusterbeheer, foutdetectie en -herstel, consistentie en datasynchronisatie~\autocite{Somasekaram2021}. Die indeling komt goed van pas: ik gebruik ze om de eisen van het stagebedrijf te ordenen, en om PXC en Vitess op dezelfde punten naast elkaar te leggen.
 
 \paragraph{RTO en RPO}
-Hoeveel beschikbaarheid je nodig hebt, druk je meestal uit met twee begrippen. De \emph{Recovery Time Objective} (RTO) is hoe lang een onderbreking maximaal mag duren. De \emph{Recovery Point Objective} (RPO) zegt tot welk moment de data na een storing hersteld moet kunnen worden, of anders gezegd: hoeveel data je maximaal mag verliezen~\autocite{NIST80034}. Hoe hoger de gewenste beschikbaarheid, hoe complexer en duurder de oplossing~\autocite{ShresthaTandel2023}. Daarom leg ik deze waarden eerst samen met het stagebedrijf vast, zodat ik de failovertests er later aan kan toetsen.
+Hoe beschikbaar een systeem moet zijn, wordt meestal uitgedrukt met twee begrippen. De \emph{Recovery Time Objective} (RTO) is de tijd die een onderbreking maximaal mag duren. De \emph{Recovery Point Objective} (RPO) geeft aan tot welk moment de data na een storing hersteld moet kunnen worden. Eenvoudiger gezegd: hoeveel data mag je kwijtraken~\autocite{NIST80034}? Hoe strenger die eisen, hoe complexer en duurder de oplossing wordt~\autocite{ShresthaTandel2023}. Het heeft dus weinig zin om te testen zonder te weten wat het bedrijf verwacht. Daarom leg ik deze waarden eerst samen met hen vast, zodat ik de failovertests er later aan kan afmeten.
 
 \subsection{Oplossingsdomein: HA-tech\-nologieën en infrastructuur}
 
+\paragraph{Synchrone en asynchrone replicatie}
+Bij replicatie is er een belangrijke afweging tussen synchroon en asynchroon kopiëren. Bij synchrone replicatie is de kopie op een andere node gegarandeerd up-to-date, zodat er bij uitval van de primaire node geen data verloren gaat. Het nadeel is dat schrijfoperaties moeten wachten wanneer die andere node niet reageert~\autocite{Kleppmann2017}. Bij asynchrone replicatie heeft een nieuwe primaire node bij een failover mogelijk nog niet alle schrijfoperaties ontvangen, waardoor data verloren kan gaan. Daarnaast kan het gebeuren dat twee nodes tegelijk denken dat zij de primaire node zijn. Dat heet \emph{split-brain} en kan leiden tot verlies of corruptie van data~\autocite{Kleppmann2017}. Deze afweging bepaalt rechtstreeks hoe goed een opstelling de RPO-eis haalt, en is een belangrijk verschil tussen PXC en Vitess.
+
 \paragraph{Percona XtraDB Cluster}
-Percona XtraDB Cluster combineert Percona Server for MySQL met de Galera-replicatiebibliotheek. Elke node kan schrijven, en transacties worden (virtueel) synchroon naar de andere nodes gekopieerd~\autocite{PerconaXtraDBCluster}. Om \emph{split-brain} te vermijden bij een netwerkpartitie, werkt het cluster met een quorum. Daarom raadt de documentatie minstens drie nodes aan~\autocite{PerconaXtraDBCluster}. Uit eerder onderzoek blijkt dat zulke multi-master clusters steeds vaker gekozen worden boven klassieke master-slave replicatie, omdat de data beter consistent blijft~\autocite{Shrestha2020}.
+Percona XtraDB Cluster combineert Percona Server for MySQL met de Galera-replicatiebibliotheek. Elke node kan schrijven, en transacties worden (virtueel) synchroon naar de andere nodes gekopieerd~\autocite{PerconaXtraDBCluster}. Om \emph{split-brain} te vermijden bij een netwerkstoring, werkt PXC met een quorum. De documentatie raadt minstens drie nodes aan. Met twee nodes kan het ook, maar dan zet je best een arbitrator (garbd) in, zodat het aantal nodes oneven blijft en split-brain vermeden wordt~\autocite{PerconaXtraDBCluster}. Uit eerder onderzoek blijkt dat zulke multi-master clusters steeds vaker gekozen worden boven klassieke master-slave replicatie, omwille van een betere dataconsistentie en hogere beschikbaarheid~\autocite{Shrestha2020}.
 
 \paragraph{Vitess}
-Vitess is een open-source clustersysteem voor MySQL. Het werd oorspronkelijk bij YouTube ontwikkeld en is nu een \emph{graduated} project van de Cloud Native Computing Foundation~\autocite{VitessDocs}. Anders dan PXC gebruikt Vitess gewone MySQL-replicatie. Daarbovenop komen een proxylaag (\texttt{vtgate}), een \texttt{vttablet}-proces naast elke MySQL-instantie, een topologieserver zoals etcd en VTOrc voor automatische failover~\autocite{VitessDocs}. Vitess is gemaakt om horizontaal te schalen via sharding, maar je krijgt er wel meer onderdelen bij die je moet beheren.
+Vitess is een open-source clustersysteem voor MySQL. Het werd oorspronkelijk bij YouTube ontwikkeld en is nu een \emph{graduated} project van de Cloud Native Computing Foundation~\autocite{VitessDocs}. Anders dan PXC gebruikt Vitess gewone MySQL-replicatie. Daarbovenop komen een proxylaag (\texttt{vtgate}), een \texttt{vttablet}-proces naast elke MySQL-instantie, een topologieserver zoals etcd en VTOrc voor automatische failover~\autocite{VitessDocs}. Die opbouw maakt het mogelijk om via sharding horizontaal te schalen. De keerzijde is dat je meer onderdelen hebt die je moet opzetten, opvolgen en onderhouden.
 
 \paragraph{Virtuele machines versus containers en Kubernetes}
-Kubernetes beheert databases en andere stateful applicaties met StatefulSets. Die geven elke pod een vaste identiteit en eigen opslag~\autocite{KubernetesStatefulSet}. \textcite{Kolla2020} legt uit hoe je Kubernetes zo kan gebruiken voor schaalbaar en betrouwbaar databasebeheer. \textcite{Shrestha2020} onderzocht of dat ook goed presteert: een Galera-database in Docker-containers deed het in de meeste sysbench-tests beter dan dezelfde opstelling op virtuele machines in OpenStack.
+Kubernetes beheert databases en andere stateful applicaties met StatefulSets. Die geven elke pod een vaste identiteit en eigen opslag~\autocite{KubernetesStatefulSet}. \textcite{Kolla2020} legt uit hoe je Kubernetes op die manier kan inzetten voor schaalbaar en betrouwbaar databasebeheer. Dan blijft de vraag of een database in containers ook goed presteert. \textcite{Shrestha2020} testte dat, en het resultaat was opvallend: een Galera-database in Docker-containers deed het in de meeste sysbench-tests beter dan dezelfde opstelling op virtuele machines in OpenStack.
 
 \subsection{Gelijkaardig onderzoek en positionering}
 
-\textcite{ShresthaTandel2023} stellen een methode voor om HA-databaseoplossingen te evalueren en passen die toe op Percona XtraDB Cluster en MySQL NDB Cluster. Hun aanpak gebruik ik als inspiratie voor mijn metingen. Bestaande studies vergelijken meestal twee technologieën op één platform~\autocite{ShresthaTandel2023}, of één technologie op twee platformen~\autocite{Shrestha2020}. Een vergelijking van PXC en Vitess op zowel VM's als Kubernetes, getoetst aan de echte eisen van een productieomgeving, heb ik niet gevonden. Dit onderzoek wil dat gat opvullen voor het stagebedrijf. Naast performantie bekijk ik hoe de clusters reageren op storingen en hoe makkelijk ze te beheren zijn.
+\textcite{ShresthaTandel2023} stellen een methode voor om HA-databaseoplossingen te evalueren en passen die toe op Percona XtraDB Cluster en MySQL NDB Cluster. Voor mijn eigen metingen haal ik veel inspiratie uit hun aanpak. Wat me wel opviel, is dat de studies die ik vond telkens maar één ding laten variëren. \textcite{ShresthaTandel2023} vergelijken twee technologieën met elkaar, terwijl \textcite{Shrestha2020} één technologie op twee platformen test. Een vergelijking van PXC en Vitess op zowel VM's als Kubernetes, getoetst aan de echte eisen van een productieomgeving, heb ik niet gevonden. Dat gat wil ik met dit onderzoek opvullen, toegespitst op het stagebedrijf. Ik kijk daarbij niet alleen naar snelheid, maar ook naar hoe de clusters zich gedragen bij storingen en hoeveel moeite het kost om ze te beheren.
 
 %---------- Methodologie ------------------------------------------------------
 \section{Methodologie}%
 \label{sec:methodologie}
 
-Dit is een \textbf{vergelijkende studie} met een Proof of Concept. Ik volg de stappen die bij zo'n onderzoek horen: eerst de eisen in kaart brengen, dan criteria bepalen, de opstellingen bouwen, meten en tot slot alles afwegen. Ik gebruik geen enquêtes: alle vergelijkingen steunen op metingen. Fase 1 beantwoordt de deelvragen over het probleemdomein, fasen 3 tot en met 5 die over het oplossingsdomein, en fase 6 de hoofdvraag.
+Dit onderzoek is een \textbf{vergelijkende studie} die ik uitvoer met een Proof of Concept. Ik werk in zes fasen: eerst breng ik de eisen in kaart, dan bepaal ik de criteria, daarna bouw ik de opstellingen, meet ik alles op en weeg ik ten slotte de resultaten tegen elkaar af. Enquêtes gebruik ik niet, omdat elke vergelijking op meetresultaten moet steunen. In fase~1 beantwoord ik de deelvragen over het probleemdomein, in fasen~3 tot en met~5 die over het oplossingsdomein, en in fase~6 de hoofdvraag.
 
 \subsection{Fase 1: Requirementsanalyse en baseline (D1, D2, D3)}
 
-\textbf{Techniek:} interviews, documentanalyse en metingen. In gesprekken met de systeembeheerders en ontwikkelaars leg ik de eisen vast, vooral RTO, RPO en maximale latency (D2). Om de impact van de SPOF te zien, bekijk ik eerdere incidenten aan de hand van logs en tickets (D3). Op een kopie van de huidige setup meet ik met sysbench hoe snel de database nu is en hoeveel resources hij gebruikt (D1).\\
+\textbf{Techniek:} interviews, documentanalyse en metingen. Ik begin met gesprekken met de systeembeheerders en ontwikkelaars om te achterhalen wat zij precies nodig hebben, vooral wat RTO, RPO en maximale latency betreft (D2). Daarna analyseer ik de logs en tickets van eerdere incidenten om de impact van de SPOF in de praktijk in kaart te brengen (D3). Tot slot meet ik met sysbench op een kopie van de huidige setup hoe snel de database nu is en hoeveel resources ze gebruikt (D1). Die baseline is het vertrekpunt voor alle latere vergelijkingen.\\
 \textbf{Deliverables:} document met eisen, risicoanalyse, baselinerapport.
 
 \subsection{Fase 2: Literatuurstudie en criteria}
 
-\textbf{Techniek:} literatuurstudie. Ik werk de literatuurstudie verder uit met vakliteratuur en de officiële documentatie van PXC, Vitess en hun Kubernetes-operators. Samen met de eisen uit fase 1 bepaal ik zo de evaluatiecriteria en de testscenario's.\\
+\textbf{Techniek:} literatuurstudie. Ik werk de literatuurstudie verder uit met vakliteratuur en de officiële documentatie van PXC, Vitess en hun Kubernetes-operators. Met wat ik daar leer en de eisen uit fase~1 stel ik de evaluatiecriteria en de testscenario's op.\\
 \textbf{Deliverables:} uitgewerkte literatuurstudie, lijst met criteria, testplan.
 
 \subsection{Fase 3: Opzetten van de Proof of Concept (D4)}
 
-\textbf{Techniek:} PoC. Ik bouw vier opstellingen, elk met drie databasenodes en op dezelfde hardware, zodat de resultaten eerlijk te vergelijken zijn:
+\textbf{Techniek:} PoC. Ik bouw vier opstellingen, telkens met drie databasenodes en op dezelfde hardware. Zo zijn de resultaten onderling vergelijkbaar:
 
 \begin{enumerate}
   \item Percona XtraDB Cluster 8.4 op Proxmox-VM's, met ProxySQL of HAProxy als proxy;
@@ -137,23 +140,23 @@ Dit is een \textbf{vergelijkende studie} met een Proof of Concept. Ik volg de st
   \item Vitess via de Vitess Operator in Kubernetes.
 \end{enumerate}
 
-De installatie automatiseer ik, zodat ze herhaalbaar is. Per opstelling houd ik bij hoeveel tijd het kostte, hoeveel stappen en onderdelen nodig waren en welke problemen ik tegenkwam. Zo kan ik de complexiteit objectief vergelijken.\\
+Ik automatiseer de installatie, zodat iemand anders ze later exact kan herhalen. Ondertussen houd ik een logboek bij met de bestede tijd, het aantal stappen en onderdelen en de problemen die ik tegenkwam. Zo kan ik de complexiteit van elke opstelling objectief vergelijken.\\
 \textbf{Deliverables:} vier werkende opstellingen, automatisatiescripts, logboek.
 
 \subsection{Fase 4: Performantie- en resourcemetingen (D5, D7)}
 
-\textbf{Techniek:} experimenten. Op elke opstelling draai ik dezelfde sysbench-tests met 1, 8, 16, 32 en 64 gelijktijdige threads. Ik meet transacties per seconde, queries per seconde en de 95e-percentiel latency. Elke test herhaal ik minstens vijf keer, zodat ik zie hoeveel de resultaten variëren. Tijdens de tests houd ik het CPU-, RAM- en storage-I/O-gebruik bij. Daarna vergelijk ik alles met de baseline uit fase 1.\\
+\textbf{Techniek:} experimenten. Op elke opstelling laat ik dezelfde sysbench-tests lopen, met 1, 8, 16, 32 en 64 gelijktijdige threads. Ik meet het aantal transacties en queries per seconde en de 95e-percentiel latency. Om toevallige afwijkingen uit te sluiten, herhaal ik elke test minstens vijf keer. Ondertussen volg ik het CPU-, RAM- en storage-I/O-gebruik op. Alle resultaten leg ik daarna naast de baseline uit fase~1.\\
 \textbf{Deliverables:} ruwe meetdata, grafieken.
 
 \subsection{Fase 5: Failover- en recoverytests (D6)}
 
-\textbf{Techniek:} experimenten. Terwijl de database belast wordt, simuleer ik vier storingen: een node die plots uitvalt, het uitschakelen van de primaire (schrijvende) node, een netwerkstoring en gepland onderhoud via een rolling restart. Per scenario meet ik hoe lang het duurt voor alles weer werkt (RTO), hoeveel transacties mislukken en of er data verloren gaat (RPO). Die resultaten vergelijk ik met de eisen uit fase~1.\\
+\textbf{Techniek:} experimenten. In deze fase laat ik de clusters bewust falen terwijl ze onder belasting staan. Ik simuleer vier situaties: een node die plots uitvalt, het uitschakelen van de primaire (schrijvende) node, een netwerkstoring en gepland onderhoud via een rolling restart. Telkens meet ik hoe lang het duurt voor alles weer werkt (RTO), hoeveel transacties mislukken en of er data verloren gaat (RPO). Daarna kijk ik of dat binnen de eisen uit fase~1 blijft.\\
 \textbf{Deliverables:} failoverrapport per opstelling.
 
 \subsection{Fase 6: Analyse en advies (hoofdvraag)}
 
-\textbf{Techniek:} analyse. Alle resultaten komen samen in een beslissingsmatrix met vier criteria: performantie, fouttolerantie, beheerbaarheid en resourcegebruik. Hoe zwaar elk criterium doorweegt, bepaal ik samen met het stagebedrijf op basis van de eisen uit fase 1.\\
-\textbf{Deliverables:} beslissingsmatrix, eindadvies, referentie-architectuur, aanzet voor de migratiestappen.
+\textbf{Techniek:} analyse. In de laatste fase breng ik alles samen in een be\-slis\-sings\-ma\-trix met vier criteria: performantie, fouttolerantie, beheerbaarheid en resourcegebruik. Niet elk criterium is voor het bedrijf even belangrijk, dus de gewichten bepaal ik samen met hen, op basis van de eisen uit fase~1.\\
+\textbf{Deliverables:} be\-slis\-sings\-ma\-trix, eindadvies, re\-fe\-ren\-tie-ar\-chi\-tec\-tuur, aanzet voor de migratiestappen.
 
 \subsection{Tools}
 
@@ -168,7 +171,7 @@ De installatie automatiseer ik, zodat ze herhaalbaar is. Per opstelling houd ik 
 
 \subsection{Planning}
 
-In Tabel~\ref{tab:planning} staat hoeveel tijd ik per fase ongeveer voorzie.
+Tabel~\ref{tab:planning} geeft een idee van hoeveel tijd ik per fase voorzie. De opzet van de PoC krijgt de meeste tijd, omdat ik daar de meeste onverwachte problemen verwacht.
 
 \begin{table}[htbp]
   \centering
@@ -195,20 +198,19 @@ In Tabel~\ref{tab:planning} staat hoeveel tijd ik per fase ongeveer voorzie.
 
 \subsection{Verwacht resultaat}
 
-Op basis van de literatuur en wat ik al weet over beide technologieën, verwacht ik het volgende:
+Op basis van de literatuur en hoe beide technologieën werken, heb ik al een idee van wat er uit de metingen zal komen:
 
 \begin{itemize}
-  \item \textbf{Performantie:} alle HA-opstellingen zullen bij een lage belasting iets trager zijn dan de huidige setup, omdat elke schrijfoperatie naar andere nodes gekopieerd moet worden. Bij PXC komt dat door de synchrone replicatie. Bij Vitess zorgt \texttt{vtgate} voor een extra stap in het netwerk, maar bij een hoge belasting kan Vitess wel beter schalen, omdat leesqueries over de replica's verdeeld worden.
-  \item \textbf{Fouttolerantie:} door de synchrone replicatie verwacht ik dat PXC (bijna) geen data verliest bij een storing (RPO van nul). Bij Vitess hangt het dataverlies af van hoe de replicatie ingesteld is, bijvoorbeeld semi-synchroon. De hersteltijd hangt daar af van hoe snel VTOrc een nieuwe primaire node kiest.
-  \item \textbf{Resources:} Vitess heeft meer onderdelen en zal daardoor waarschijnlijk meer CPU en RAM gebruiken dan PXC.
-  \item \textbf{Infrastructuur:} Kubernetes zal waarschijnlijk wat trager zijn op het vlak van storage-I/O dan VM's. Dankzij de operators herstelt het zich wel sneller na een storing en is het dagelijks beheer eenvoudiger. Het opzetten zelf zal wel meer werk vragen.
+  \item \textbf{Performantie:} ik verwacht dat alle HA-op\-stel\-lingen bij een lage belasting iets trager zullen zijn dan de huidige setup. Elke schrijfoperatie moet immers ook naar de andere nodes. Bij PXC zit die vertraging in de synchrone replicatie, bij Vitess in de extra netwerkstap via \texttt{vtgate}. Onder hoge belasting kan Vitess mogelijk beter schalen, omdat het leesqueries over de replica's spreidt.
+  \item \textbf{Fouttolerantie:} dankzij de synchrone replicatie zou PXC bij een storing (bijna) geen data mogen verliezen, dus een RPO van nul. Bij Vitess hangt dat meer af van hoe je de replicatie instelt, bijvoorbeeld semi-synchroon. Hoe snel Vitess hersteld is, hangt dan weer af van hoe vlot VTOrc een nieuwe primaire node kiest.
+  \item \textbf{Resources:} Vitess bestaat uit meer componenten, dus ik verwacht dat het meer CPU en RAM nodig heeft dan PXC.
+  \item \textbf{Infrastructuur:} op het vlak van storage-I/O zal Kubernetes waarschijnlijk iets minder presteren dan VM's. Daar staat tegenover dat de operators veel werk overnemen: de cluster herstelt zichzelf sneller en het dagelijks beheer wordt eenvoudiger. Het opzetten zelf zal wel meer tijd vragen.
 \end{itemize}
 
 \subsection{Verwachte conclusie}
 
-Het stagebedrijf heeft momenteel één database en heeft geen sharding nodig. Daarom verwacht ik dat Percona XtraDB Cluster de beste balans zal bieden tussen performantie, fouttolerantie en beheerbaarheid. Vitess wordt vooral interessant als de hoeveelheid data of het verkeer sterk groeit. Of VM's of Kubernetes de beste keuze zijn, zal vooral afhangen van de kennis en infrastructuur die het bedrijf al heeft. Als er nog geen Kubernetes-omgeving is, wordt PXC op VM's waarschijnlijk de meest praktische keuze. Als de resultaten anders uitvallen, ga ik na waarom mijn verwachtingen niet klopten.
+Het stagebedrijf heeft vandaag één database en heeft geen sharding nodig. Mijn vermoeden is daarom dat Percona XtraDB Cluster de beste balans zal bieden tussen performantie, fouttolerantie en beheerbaarheid. Vitess lijkt me vooral interessant voor later, als de hoeveelheid data of het verkeer sterk zou groeien. De keuze tussen VM's en Kubernetes hangt volgens mij minder af van de technologie zelf en meer van de kennis en infrastructuur die het bedrijf al heeft. Zonder bestaande Kubernetes-omgeving wordt PXC op VM's waarschijnlijk de meest praktische keuze. Als de resultaten anders uitvallen, onderzoek ik waarom mijn verwachtingen niet klopten. Dat levert waardevolle inzichten op.
 
 \subsection{Meerwaarde voor de doelgroep}
 
-Het infrastructuurteam krijgt een advies dat gebaseerd is op metingen in hun eigen omgeving, en niet op aannames. Daarnaast krijgen ze een geteste referentie-architectuur, automatisatiescripts en een migratiepad om de SPOF weg te werken. De testmethode en scripts komen in een GitHub-repository, zodat andere bedrijven die van één MySQL-server naar een HA-cluster willen overstappen, ze kunnen hergebruiken.
-
+Voor het infrastructuurteam is de grootste aanwinst dat ze hun keuze kunnen maken op basis van metingen in hun eigen omgeving, in plaats van op aannames. Ze krijgen er bovendien automatisatiescripts, een migratiepad en een geteste re\-fe\-ren\-tie-ar\-chi\-tec\-tuur bij om de SPOF weg te werken. Ik zet de testmethode en scripts in een GitHub-repository. Zo kunnen andere bedrijven die van één MySQL-server naar een HA-cluster willen, er ook mee aan de slag.
